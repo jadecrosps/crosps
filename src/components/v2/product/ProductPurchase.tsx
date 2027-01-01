@@ -148,7 +148,7 @@ export function ProductPurchase({
             <label
               key={n}
               className={`flex cursor-pointer flex-col border px-3 py-3 transition-colors ${
-                qty === n ? "border-ink bg-[#CECAC6]" : "border-ink-10 bg-white hover:border-ink-50"
+                qty === n ? "border-ink bg-paper" : "border-ink-10 bg-white hover:border-ink-50"
               }`}
             >
               <input type="radio" name="qty" checked={qty === n} onChange={() => setQty(n)} className="sr-only" />
@@ -186,7 +186,7 @@ export function ProductPurchase({
       {plans.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="type-label mb-3 text-ink">How often?</legend>
-          <div className={`border transition-colors ${subscribe ? "border-ink bg-[#CECAC6]" : "border-ink-10 bg-white"}`}>
+          <div className={`border transition-colors ${subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"}`}>
             <label className="flex cursor-pointer items-start justify-between gap-3 p-4">
               <span className="flex items-start gap-3">
                 <input type="radio" name="often" checked={subscribe} onChange={() => setSubscribe(true)} className="sr-only" />
@@ -218,7 +218,7 @@ export function ProductPurchase({
           </div>
           <label
             className={`flex cursor-pointer items-start justify-between gap-3 border p-4 transition-colors ${
-              !subscribe ? "border-ink bg-[#CECAC6]" : "border-ink-10 bg-white"
+              !subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"
             }`}
           >
             <span className="flex items-start gap-3">
