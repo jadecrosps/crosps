@@ -242,7 +242,7 @@ export function ProductPurchase({
           type="button"
           onClick={add}
           disabled={busy}
-          className="type-mono flex h-[52px] w-full cursor-pointer items-center justify-center rounded-button bg-brown px-6 text-white transition-colors hover:bg-brown-88 disabled:cursor-default disabled:opacity-50"
+          className="type-mono flex h-[52px] w-full cursor-pointer items-center justify-center rounded-button bg-ink px-6 text-white transition-colors hover:bg-ink-88 disabled:cursor-default disabled:opacity-50"
         >
           {busy ? "Adding…" : `${plan ? "Subscribe" : "Add to cart"} · ${fmt(total)}`}
         </button>
