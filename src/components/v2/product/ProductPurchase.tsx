@@ -77,8 +77,10 @@ function Radio({ checked }: { checked: boolean }) {
   );
 }
 
+// Own chevron, set 16px in from the right edge (the browser's sits tight against it).
+const CHEVRON = `url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8' fill='none'%3E%3Cpath d='M1 1.5l5 5 5-5' stroke='%23020202' stroke-width='1.4'/%3E%3C/svg%3E")`;
 const selectClass =
-  "type-body h-[48px] min-w-0 cursor-pointer border border-ink-10 bg-white px-3 text-ink outline-none focus:border-ink";
+  "type-body h-[48px] min-w-0 cursor-pointer appearance-none border border-ink-10 bg-white bg-[length:12px_8px] bg-[position:right_16px_center] bg-no-repeat pl-4 pr-11 text-ink outline-none focus:border-ink";
 
 // How many cases → a flavour for each case → subscribe (with an interval) or buy once.
 // Subscribing shows first and is pre-selected whenever Shopify returns selling plans;
@@ -168,6 +170,7 @@ export function ProductPurchase({
               aria-label={`Case ${i + 1} flavour`}
               value={slug}
               onChange={(e) => setPicks((p) => p.map((v, j) => (j === i ? e.target.value : v)))}
+              style={{ backgroundImage: CHEVRON }}
               className={`${selectClass} w-full`}
             >
               {flavours.map((f) => (
@@ -203,7 +206,7 @@ export function ProductPurchase({
                 <label htmlFor="deliver-every" className="type-body whitespace-nowrap text-ink">
                   Deliver every
                 </label>
-                <select id="deliver-every" value={planId ?? ""} onChange={(e) => setPlanId(e.target.value)} className={`${selectClass} shrink-0`}>
+                <select id="deliver-every" value={planId ?? ""} onChange={(e) => setPlanId(e.target.value)} style={{ backgroundImage: CHEVRON }} className={`${selectClass} shrink-0`}>
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
                       {interval(p)}
