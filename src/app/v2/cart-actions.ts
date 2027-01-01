@@ -63,16 +63,20 @@ export async function getCart(): Promise<CartResult> {
   });
 }
 
-export async function addToCart(variantId: string, quantity: number, sellingPlanId?: string): Promise<CartResult> {
+export type AddLine = { variantId: string; quantity: number; sellingPlanId?: string };
+
+// Adds one or more lines in a single call (the product page adds one line per flavour picked).
+export async function addToCart(items: AddLine[]): Promise<CartResult> {
   if (!SHOP_OPEN) return { ok: false, error: "sold_out" };
+  if (!items.length || items.some((l) => l.quantity < 1 || l.quantity > 24)) return { ok: false, error: "failed" };
   return run(async () => {
-    await assertNotTrade(variantId);
-    const line = { merchandiseId: variantId, quantity, ...(sellingPlanId ? { sellingPlanId } : {}) };
+    await Promise.all([...new Set(items.map((l) => l.variantId))].map(assertNotTrade));
+    const lines = items.map((l) => ({ merchandiseId: l.variantId, quantity: l.quantity, ...(l.sellingPlanId ? { sellingPlanId: l.sellingPlanId } : {}) }));
     const id = await cartId();
     if (id) {
       const { cartLinesAdd } = await storefront<{ cartLinesAdd: { cart: RawCart | null; warnings: Warning[] } }>(
         `mutation Add($id: ID!, $lines: [CartLineInput!]!) { cartLinesAdd(cartId: $id, lines: $lines) { cart { ...CartFields } warnings { code } } } ${CART_FIELDS}`,
-        { id, lines: [line] },
+        { id, lines },
       );
       checkWarnings(cartLinesAdd.warnings);
       if (cartLinesAdd.cart) return toCart(cartLinesAdd.cart);
@@ -80,7 +84,7 @@ export async function addToCart(variantId: string, quantity: number, sellingPlan
     // No cart yet (or it expired): start a new one.
     const { cartCreate } = await storefront<{ cartCreate: { cart: RawCart; warnings: Warning[] } }>(
       `mutation Create($lines: [CartLineInput!]) { cartCreate(input: { lines: $lines }) { cart { ...CartFields } warnings { code } } } ${CART_FIELDS}`,
-      { lines: [line] },
+      { lines },
     );
     checkWarnings(cartCreate.warnings);
     const cart = toCart(cartCreate.cart);

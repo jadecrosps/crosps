@@ -3,7 +3,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { addToCart, getCart, updateCartLine, type CartResult } from "@/app/v2/cart-actions";
+import { addToCart, getCart, updateCartLine, type AddLine, type CartResult } from "@/app/v2/cart-actions";
 import type { Cart } from "@/lib/shopify";
 import { SHOP_OFFER } from "@/lib/v2-content";
 import { Button } from "../Button";
@@ -14,7 +14,7 @@ type CartContextValue = {
   open: () => void;
   isOpen: boolean;
   // Resolves to null on success, or a message to show.
-  add: (variantId: string, quantity: number, sellingPlanId?: string) => Promise<string | null>;
+  add: (lines: AddLine[]) => Promise<string | null>;
   pending: boolean;
   error: string | null;
 };
@@ -101,11 +101,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [isOpen]);
 
   const add = useCallback(
-    async (variantId: string, quantity: number, sellingPlanId?: string) => {
+    async (lines: AddLine[]) => {
       // Open straight away; the new line appears when Shopify answers.
       setOpen(true);
       setPending(true);
-      const r = await addToCart(variantId, quantity, sellingPlanId);
+      const r = await addToCart(lines);
       setPending(false);
       if (!apply(r)) setOpen(false);
       return r.ok ? null : ERRORS[r.error];

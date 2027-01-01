@@ -16,7 +16,7 @@ export function QuickAdd({ href, variantId, available = true }: { href: string; 
       return;
     }
     setBusy(true);
-    setMessage(await cart.add(variantId, 1));
+    setMessage(await cart.add([{ variantId, quantity: 1 }]));
     setBusy(false);
   }
 

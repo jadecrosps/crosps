@@ -60,104 +60,177 @@ function Waitlist() {
   );
 }
 const { deliveryFee, freeDeliveryFromCases } = SHOP_OFFER;
+const BAGS_PER_CASE = 8;
 
-// Quantity cards + offer + Add to cart (moremud.co layout). Subscribing is the first,
-// pre-selected offer whenever Shopify returns selling plans for the product; without them
-// only the one-off purchase shows.
+export type Flavour = { slug: string; name: string; variantId: string | null; sellingPlans: SellingPlan[] };
+
+// "Deliver every 4 weeks, 15% off" → "4 weeks", for the "Deliver every" menu and the terms line.
+function interval(plan: SellingPlan) {
+  return plan.name.match(/every\s+([^,]+)/i)?.[1].trim() ?? plan.name;
+}
+
+function Radio({ checked }: { checked: boolean }) {
+  return (
+    <span aria-hidden className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full border border-ink bg-white">
+      {checked && <span className="size-2.5 rounded-full bg-ink" />}
+    </span>
+  );
+}
+
+const selectClass =
+  "type-body h-[48px] min-w-0 cursor-pointer border border-ink-10 bg-white px-3 text-ink outline-none focus:border-ink";
+
+// How many cases → a flavour for each case → subscribe (with an interval) or buy once.
+// Subscribing shows first and is pre-selected whenever Shopify returns selling plans;
+// without them only the one-off purchase is offered and "How often?" is hidden.
 export function ProductPurchase({
-  variantId,
+  current,
+  flavours,
   price,
   available,
-  sellingPlans,
 }: {
-  variantId: string | null;
+  current: string;
+  flavours: Flavour[];
   price: { amount: number; currencyCode: string };
   available: boolean;
-  sellingPlans: SellingPlan[];
 }) {
   const cart = useCart();
-  const [qty, setQty] = useState(1);
-  const [planId, setPlanId] = useState<string | null>(sellingPlans[0]?.id ?? null);
+  const plans = flavours.find((f) => f.slug === current)?.sellingPlans ?? [];
+  const [qty, setQty] = useState(2);
+  const [picks, setPicks] = useState<string[]>(() => Array(3).fill(current));
+  const [subscribe, setSubscribe] = useState(plans.length > 0);
+  const [planId, setPlanId] = useState<string | null>(plans.find((p) => /\b4 weeks?\b/i.test(p.name))?.id ?? plans[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const fmt = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: price.currencyCode }).format(n);
-  const priceFor = (p?: { percentOff: number | null }) => (p?.percentOff ? price.amount * (1 - p.percentOff / 100) : price.amount);
-  const plan = sellingPlans.find((p) => p.id === planId);
-  const unit = priceFor(plan);
+  const plan = subscribe ? plans.find((p) => p.id === planId) : undefined;
+  const subPrice = (p?: SellingPlan) => (p?.percentOff ? price.amount * (1 - p.percentOff / 100) : price.amount);
+  const totals = {
+    sub: subPrice(plans.find((p) => p.id === planId)) * qty,
+    once: price.amount * qty,
+  };
+  const total = plan ? totals.sub : totals.once;
+  const perBag = (t: number) => `${fmt(t / (qty * BAGS_PER_CASE))} a bag`;
+  const freeOnce = qty >= freeDeliveryFromCases;
+  const chosen = picks.slice(0, qty);
 
   async function add() {
-    if (!variantId || !cart) {
-      setMessage("Checkout isn’t connected yet. It will be once the Shopify store is linked.");
-      return;
+    if (!cart) return setMessage("Checkout isn’t connected yet. It will be once the Shopify store is linked.");
+    // One cart line per flavour, with its case count.
+    const counts = new Map<string, number>();
+    chosen.forEach((slug) => counts.set(slug, (counts.get(slug) ?? 0) + 1));
+    const lines = [];
+    for (const [slug, quantity] of counts) {
+      const f = flavours.find((x) => x.slug === slug);
+      if (!f?.variantId) return setMessage("Checkout isn’t connected yet. It will be once the Shopify store is linked.");
+      // Same plan by name on each flavour (they share one selling plan group in Shopify).
+      const sellingPlanId = plan ? (f.sellingPlans.find((p) => p.name === plan.name) ?? plan).id : undefined;
+      lines.push({ variantId: f.variantId, quantity, sellingPlanId });
     }
     setBusy(true);
     setMessage(null);
-    setMessage(await cart.add(variantId, qty, planId ?? undefined));
+    setMessage(await cart.add(lines));
     setBusy(false);
   }
 
   // Shop closed: no quantities or prices, a waitlist sign-up instead.
   if (!available) return <Waitlist />;
 
-  const offers = [...sellingPlans, { id: null, name: "One-time purchase", percentOff: null } as const];
-
   return (
-    <div className="flex flex-col gap-6">
-      <fieldset className="flex flex-col gap-3">
-        <legend className="type-label mb-3 text-ink">Select quantity</legend>
+    <div className="flex flex-col gap-8">
+      <fieldset>
+        <legend className="type-label mb-3 text-ink">How many cases?</legend>
         <div className="grid grid-cols-3 gap-2">
-          {[1, 2, 3].map((n) => {
-            const freeDelivery = !!plan || n >= freeDeliveryFromCases;
-            return (
-              <label
-                key={n}
-                className={`relative flex cursor-pointer flex-col items-center gap-1 border bg-white px-2 pb-3 pt-5 text-center transition-colors ${
-                  qty === n ? "border-ink" : "border-ink-10 hover:border-ink-50"
-                }`}
-              >
-                <input type="radio" name="qty" checked={qty === n} onChange={() => setQty(n)} className="sr-only" />
-                {freeDelivery && (
-                  <span className="type-label absolute -top-2.5 bg-brown px-2 py-0.5 text-[10px] text-white">Free delivery</span>
-                )}
-                <span className="type-body text-ink">
-                  {n} {n === 1 ? "case" : "cases"}
-                </span>
-                <span className="type-small text-ink-50">{n * 8} bags</span>
-                <span className="type-price text-[14px]">{fmt(unit * n)}</span>
-              </label>
-            );
-          })}
+          {[1, 2, 3].map((n) => (
+            <label
+              key={n}
+              className={`flex cursor-pointer flex-col border px-3 py-3 transition-colors ${
+                qty === n ? "border-ink bg-paper" : "border-ink-10 bg-white hover:border-ink-50"
+              }`}
+            >
+              <input type="radio" name="qty" checked={qty === n} onChange={() => setQty(n)} className="sr-only" />
+              <span className="type-body text-ink">
+                {n} {n === 1 ? "case" : "cases"}
+              </span>
+              <span className="type-small text-ink-50">{n * BAGS_PER_CASE} bags</span>
+            </label>
+          ))}
         </div>
       </fieldset>
 
-      {sellingPlans.length > 0 && (
-        <fieldset className="flex flex-col gap-2">
-          <legend className="type-label mb-3 text-ink">Select offer</legend>
-          {offers.map((p) => (
-            <label
-              key={p.id ?? "once"}
-              className={`flex cursor-pointer items-center justify-between gap-3 border bg-white px-4 py-4 ${planId === p.id ? "border-ink" : "border-ink-10"}`}
+      <fieldset>
+        <legend className="type-label mb-3 text-ink">{qty === 1 ? "Pick your flavour" : "Pick your flavours"}</legend>
+        <div className={`grid gap-2 ${qty === 1 ? "grid-cols-1" : qty === 2 ? "grid-cols-2" : "grid-cols-3"}`}>
+          {chosen.map((slug, i) => (
+            <select
+              key={i}
+              aria-label={`Case ${i + 1} flavour`}
+              value={slug}
+              onChange={(e) => setPicks((p) => p.map((v, j) => (j === i ? e.target.value : v)))}
+              className={`${selectClass} w-full`}
             >
-              <span className="flex items-center gap-2">
-                <input type="radio" name="plan" checked={planId === p.id} onChange={() => setPlanId(p.id)} className="sr-only" />
-                <span aria-hidden className={`size-2 shrink-0 rounded-full border border-ink ${planId === p.id ? "bg-ink" : ""}`} />
-                <span className="type-body">{p.name}</span>
-                {p.percentOff ? <span className="type-label shrink-0 bg-onion/40 px-1.5 py-0.5">{p.percentOff}% off</span> : null}
+              {flavours.map((f) => (
+                <option key={f.slug} value={f.slug}>
+                  {f.name.replace(/ Chips$/, "")}
+                </option>
+              ))}
+            </select>
+          ))}
+        </div>
+      </fieldset>
+
+      {plans.length > 0 && (
+        <fieldset className="flex flex-col gap-2">
+          <legend className="type-label mb-3 text-ink">How often?</legend>
+          <div className={`border transition-colors ${subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"}`}>
+            <label className="flex cursor-pointer items-start justify-between gap-3 p-4">
+              <span className="flex items-start gap-3">
+                <input type="radio" name="often" checked={subscribe} onChange={() => setSubscribe(true)} className="sr-only" />
+                <Radio checked={subscribe} />
+                <span className="flex flex-col">
+                  <span className="type-body text-ink">Subscribe and save {plans[0].percentOff ?? SHOP_OFFER.subscribePercentOff}%</span>
+                  <span className="type-small text-ink-72">Always free delivery</span>
+                </span>
               </span>
-              <span className="flex shrink-0 items-baseline gap-2">
-                {p.percentOff ? <span className="type-small text-ink-50 line-through">{fmt(price.amount)}</span> : null}
-                <span className="type-price">{fmt(priceFor(p))}</span>
+              <span className="flex shrink-0 flex-col items-end">
+                <span className="type-price">{fmt(totals.sub)}</span>
+                <span className="type-price text-[13px] text-ink-50">{perBag(totals.sub)}</span>
               </span>
             </label>
-          ))}
-          {plan && (
-            // What a subscriber signs up to, shown before they add it to the cart.
-            <p className="type-small text-ink-72">
-              {plan.name}. {plan.percentOff ? `${plan.percentOff}% off and free UK delivery` : "Free UK delivery"} on every box,
-              charged when each box is sent. Cancel any time from your account.
-            </p>
-          )}
+            {subscribe && plans.length > 1 && (
+              <div className="mx-4 flex items-center justify-between gap-3 border-t border-ink-10 py-4">
+                <label htmlFor="deliver-every" className="type-body whitespace-nowrap text-ink">
+                  Deliver every
+                </label>
+                <select id="deliver-every" value={planId ?? ""} onChange={(e) => setPlanId(e.target.value)} className={`${selectClass} shrink-0`}>
+                  {plans.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {interval(p)}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          <label
+            className={`flex cursor-pointer items-start justify-between gap-3 border p-4 transition-colors ${
+              !subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"
+            }`}
+          >
+            <span className="flex items-start gap-3">
+              <input type="radio" name="often" checked={!subscribe} onChange={() => setSubscribe(false)} className="sr-only" />
+              <Radio checked={!subscribe} />
+              <span className="flex flex-col">
+                <span className="type-body text-ink">Buy once</span>
+                <span className="type-small text-ink-72">{freeOnce ? "Free delivery" : `UK delivery ${fmt(deliveryFee)}`}</span>
+              </span>
+            </span>
+            <span className="flex shrink-0 flex-col items-end">
+              <span className="type-price">{fmt(totals.once)}</span>
+              <span className="type-price text-[13px] text-ink-50">{perBag(totals.once)}</span>
+            </span>
+          </label>
         </fieldset>
       )}
 
@@ -168,15 +241,18 @@ export function ProductPurchase({
           disabled={busy}
           className="type-mono flex h-[52px] w-full cursor-pointer items-center justify-center rounded-button bg-brown px-6 text-white transition-colors hover:bg-brown-88 disabled:cursor-default disabled:opacity-50"
         >
-          {busy ? "Adding…" : `${plan ? "Subscribe" : "Add to cart"} · ${fmt(unit * qty)}`}
+          {busy ? "Adding…" : `${plan ? "Subscribe" : "Add to cart"} · ${fmt(total)}`}
         </button>
-        <p className="type-small text-center text-ink-72">
+        {/* What they're signing up to, shown before it goes in the cart. */}
+        <p className="type-small text-ink-72">
           {plan
-            ? "Free UK delivery on every box"
-            : `UK delivery ${fmt(deliveryFee)} · Free on ${freeDeliveryFromCases} or more cases`}
+            ? `${fmt(total)} every ${interval(plan)}. Free delivery. Skip or cancel any time.`
+            : freeOnce
+              ? `${fmt(total)}. Free UK delivery.`
+              : `${fmt(total)} plus ${fmt(deliveryFee)} UK delivery. Free delivery on ${freeDeliveryFromCases} or more cases.`}
         </p>
         {message && (
-          <p role="status" className="type-small text-center text-ink-72">
+          <p role="status" className="type-small text-ink-72">
             {message}
           </p>
         )}

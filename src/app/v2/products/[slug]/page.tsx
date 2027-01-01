@@ -77,6 +77,11 @@ export default async function ProductPage({ params, searchParams }: Params) {
   const others = PRODUCTS.filter((p) => p.slug !== product.slug);
   // Live variant ids for the "You may also like" Add to cart buttons.
   const otherVariants = await Promise.all(others.map((p) => getShopifyProduct(PRODUCT_DETAILS[p.slug].shopifyHandle)));
+  // Every flavour, this one first, for the "Pick your flavours" menus.
+  const flavours = [product, ...others].map((p, i) => {
+    const s = i === 0 ? shopify : otherVariants[i - 1];
+    return { slug: p.slug, name: p.name, variantId: s?.variantId ?? null, sellingPlans: s?.sellingPlans ?? [] };
+  });
 
   const fmtPrice = new Intl.NumberFormat("en-GB", { style: "currency", currency: price.currencyCode }).format(price.amount);
   // Product details Google reads from the page. Price and stock must match the Google product feed (/feeds/google.xml).
@@ -120,7 +125,14 @@ export default async function ProductPage({ params, searchParams }: Params) {
                 Loved by our first tasters
               </a>
               <h1 className="font-sans text-[32px] leading-[1.1] md:text-[44px]">{product.name}</h1>
-              {product.status && (
+              {/* Shop open: the case price sits under the title, like the buy box below it. */}
+              {SHOP_OPEN && (
+                <p className="type-body flex items-baseline gap-3 text-ink">
+                  <span className="type-price">{fmtPrice}</span>
+                  <span className="text-ink-72">a case of 8 bags</span>
+                </p>
+              )}
+              {product.status && !SHOP_OPEN && (
                 <div>
                   <Tag tone="light">{product.status} · 8 packs of 30g</Tag>
                 </div>
@@ -136,22 +148,34 @@ export default async function ProductPage({ params, searchParams }: Params) {
 
             <div className="flex flex-col gap-4">
               <p className="type-body text-ink-88">{details.description}</p>
-              <ul className="grid justify-start gap-x-10 gap-y-1 sm:grid-cols-[auto_auto]">
-                {CLAIMS.map((c) => (
-                  <li key={c} className="type-body flex items-center gap-3 text-ink">
-                    <span aria-hidden className="text-[14px]">✓</span>
-                    {c}
-                  </li>
-                ))}
-              </ul>
+              {/* Shop open: the ticks move below the buy box. */}
+              {!SHOP_OPEN && (
+                <ul className="grid justify-start gap-x-10 gap-y-1 sm:grid-cols-[auto_auto]">
+                  {CLAIMS.map((c) => (
+                    <li key={c} className="type-body flex items-center gap-3 text-ink">
+                      <span aria-hidden className="text-[14px]">✓</span>
+                      {c}
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
 
             <ProductPurchase
-              variantId={shopify?.variantId ?? null}
+              current={product.slug}
+              flavours={flavours}
               price={price}
               available={SHOP_OPEN && (shopify ? shopify.availableForSale : true)}
-              sellingPlans={shopify?.sellingPlans ?? []}
             />
+
+            {SHOP_OPEN && <ul className="grid justify-start gap-x-10 gap-y-1 sm:grid-cols-[auto_auto]">
+                  {CLAIMS.map((c) => (
+                    <li key={c} className="type-body flex items-center gap-3 text-ink">
+                      <span aria-hidden className="text-[14px]">✓</span>
+                      {c}
+                    </li>
+                  ))}
+                </ul>}
 
             <div className="border-t border-ink-10">
               <Accordion title="Ingredients">{details.ingredients}</Accordion>
