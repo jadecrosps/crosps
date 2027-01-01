@@ -2,6 +2,7 @@
 
 import { useId, useState } from "react";
 import { useSubscribe } from "@/hooks/useSubscribe";
+import { SIGNUP_COPY } from "@/lib/v2-content";
 
 // Joins the Klaviyo "Website Newsletter" list unless an onSubmit override is passed.
 export function EmailCapture({
@@ -18,7 +19,7 @@ export function EmailCapture({
   if (isSuccess) {
     return (
       <p role="status" className={`type-body w-full max-w-[357px] bg-white p-4 text-ink ${className}`}>
-        You’re on the list. We’ll be in touch.
+        {SIGNUP_COPY.success}
       </p>
     );
   }

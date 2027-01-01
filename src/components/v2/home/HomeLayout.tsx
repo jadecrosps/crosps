@@ -6,7 +6,7 @@ import { EmailCapture } from "../EmailCapture";
 import { MobileCarousel } from "../MobileCarousel";
 import { QuickAdd } from "./QuickAdd";
 import { STORY_PARAGRAPHS } from "../StorySection";
-import { PRODUCTS, SHOP_OPEN, type Product } from "@/lib/v2-content";
+import { PRODUCTS, SHOP_OPEN, SIGNUP_COPY, type Product } from "@/lib/v2-content";
 
 // Homepage sections laid out after moremud.co, in the Crosps design system.
 
@@ -188,9 +188,9 @@ export function WaitlistCard() {
         <div className="relative flex max-w-[420px] flex-col gap-6 text-white md:max-w-none">
           <div className="flex flex-col gap-2">
             <h2 className="type-display md:whitespace-nowrap">
-              You’ll want in <SerifAccent>early.</SerifAccent>
+              {SHOP_OPEN ? SIGNUP_COPY.heading : "You’ll want in"} <SerifAccent>{SHOP_OPEN ? SIGNUP_COPY.accent : "early."}</SerifAccent>
             </h2>
-            <p className="type-body-lg text-white/88 md:whitespace-nowrap">Three vegetables. One first drop. Join the list for early access.</p>
+            <p className="type-body-lg text-white/88 md:whitespace-nowrap">{SIGNUP_COPY.short}</p>
           </div>
           <EmailCapture />
         </div>

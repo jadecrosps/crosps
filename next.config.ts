@@ -1,6 +1,13 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  // Shop switch, read as SHOP_OPEN in src/lib/v2-content.ts. Fixed at build time so the
+  // server and the browser always agree. Preview deployments open the shop so it can be
+  // tried on a preview link; eatcrosps.com stays closed until SHOP_OPEN=true is set in
+  // Vercel's Production environment and the site is redeployed.
+  env: {
+    SHOP_OPEN: process.env.SHOP_OPEN ?? (process.env.VERCEL_ENV === "preview" ? "true" : "false"),
+  },
   // Ship the password-protected trade sell sheet with its download route.
   outputFileTracingIncludes: { "/v2/trade/sell-sheet": ["./trade-assets/**/*"] },
   // The new site's pages live in src/app/v2 but are served from the root. beforeFiles

@@ -4,8 +4,7 @@ import { useId, useState } from "react";
 import { useSubscribe } from "@/hooks/useSubscribe";
 import { useCart } from "../cart/CartProvider";
 import type { SellingPlan } from "@/lib/shopify";
-
-const QUANTITIES = [1, 2, 3];
+import { SHOP_OFFER } from "@/lib/v2-content";
 
 // Joins the Klaviyo "Website Newsletter" list, same as the footer sign-up.
 function Waitlist() {
@@ -60,11 +59,11 @@ function Waitlist() {
     </form>
   );
 }
-// UK shipping in Shopify: £3.95, free on orders of £40 and over.
-const FREE_SHIPPING_FROM = 40;
+const { deliveryFee, freeDeliveryFromCases } = SHOP_OFFER;
 
-// Quantity cards + Add to cart (moremud.co layout). "Subscribe and save" only appears
-// when Shopify returns selling plans for the product.
+// Quantity cards + offer + Add to cart (moremud.co layout). Subscribing is the first,
+// pre-selected offer whenever Shopify returns selling plans for the product; without them
+// only the one-off purchase shows.
 export function ProductPurchase({
   variantId,
   price,
@@ -78,13 +77,14 @@ export function ProductPurchase({
 }) {
   const cart = useCart();
   const [qty, setQty] = useState(1);
-  const [planId, setPlanId] = useState<string | null>(null);
+  const [planId, setPlanId] = useState<string | null>(sellingPlans[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
 
   const fmt = (n: number) => new Intl.NumberFormat("en-GB", { style: "currency", currency: price.currencyCode }).format(n);
+  const priceFor = (p?: { percentOff: number | null }) => (p?.percentOff ? price.amount * (1 - p.percentOff / 100) : price.amount);
   const plan = sellingPlans.find((p) => p.id === planId);
-  const unit = plan?.percentOff ? price.amount * (1 - plan.percentOff / 100) : price.amount;
+  const unit = priceFor(plan);
 
   async function add() {
     if (!variantId || !cart) {
@@ -100,13 +100,15 @@ export function ProductPurchase({
   // Shop closed: no quantities or prices, a waitlist sign-up instead.
   if (!available) return <Waitlist />;
 
+  const offers = [...sellingPlans, { id: null, name: "One-time purchase", percentOff: null } as const];
+
   return (
     <div className="flex flex-col gap-6">
       <fieldset className="flex flex-col gap-3">
         <legend className="type-label mb-3 text-ink">Select quantity</legend>
         <div className="grid grid-cols-3 gap-2">
-          {QUANTITIES.map((n) => {
-            const freeDelivery = price.amount * n >= FREE_SHIPPING_FROM;
+          {[1, 2, 3].map((n) => {
+            const freeDelivery = !!plan || n >= freeDeliveryFromCases;
             return (
               <label
                 key={n}
@@ -122,7 +124,7 @@ export function ProductPurchase({
                   {n} {n === 1 ? "case" : "cases"}
                 </span>
                 <span className="type-small text-ink-50">{n * 8} bags</span>
-                <span className="type-price text-[14px]">{fmt(price.amount * n)}</span>
+                <span className="type-price text-[14px]">{fmt(unit * n)}</span>
               </label>
             );
           })}
@@ -132,20 +134,30 @@ export function ProductPurchase({
       {sellingPlans.length > 0 && (
         <fieldset className="flex flex-col gap-2">
           <legend className="type-label mb-3 text-ink">Select offer</legend>
-          {[{ id: null, name: "One-time purchase", percentOff: null } as const, ...sellingPlans].map((p) => (
+          {offers.map((p) => (
             <label
               key={p.id ?? "once"}
               className={`flex cursor-pointer items-center justify-between gap-3 border bg-white px-4 py-4 ${planId === p.id ? "border-ink" : "border-ink-10"}`}
             >
               <span className="flex items-center gap-2">
                 <input type="radio" name="plan" checked={planId === p.id} onChange={() => setPlanId(p.id)} className="sr-only" />
-                <span aria-hidden className={`size-2 rounded-full border border-ink ${planId === p.id ? "bg-ink" : ""}`} />
+                <span aria-hidden className={`size-2 shrink-0 rounded-full border border-ink ${planId === p.id ? "bg-ink" : ""}`} />
                 <span className="type-body">{p.name}</span>
-                {p.percentOff ? <span className="type-label bg-onion/40 px-1.5 py-0.5">{p.percentOff}% off</span> : null}
+                {p.percentOff ? <span className="type-label shrink-0 bg-onion/40 px-1.5 py-0.5">{p.percentOff}% off</span> : null}
               </span>
-              <span className="type-price">{fmt(p.percentOff ? price.amount * (1 - p.percentOff / 100) : price.amount)}</span>
+              <span className="flex shrink-0 items-baseline gap-2">
+                {p.percentOff ? <span className="type-small text-ink-50 line-through">{fmt(price.amount)}</span> : null}
+                <span className="type-price">{fmt(priceFor(p))}</span>
+              </span>
             </label>
           ))}
+          {plan && (
+            // What a subscriber signs up to, shown before they add it to the cart.
+            <p className="type-small text-ink-72">
+              {plan.name}. {plan.percentOff ? `${plan.percentOff}% off and free UK delivery` : "Free UK delivery"} on every box,
+              charged when each box is sent. Cancel any time from your account.
+            </p>
+          )}
         </fieldset>
       )}
 
@@ -156,9 +168,13 @@ export function ProductPurchase({
           disabled={busy}
           className="type-mono flex h-[52px] w-full cursor-pointer items-center justify-center rounded-button bg-brown px-6 text-white transition-colors hover:bg-brown-88 disabled:cursor-default disabled:opacity-50"
         >
-          {busy ? "Adding…" : `Add to cart · ${fmt(unit * qty)}`}
+          {busy ? "Adding…" : `${plan ? "Subscribe" : "Add to cart"} · ${fmt(unit * qty)}`}
         </button>
-        <p className="type-small text-center text-ink-72">UK delivery £3.95 · Free on orders over £{FREE_SHIPPING_FROM}</p>
+        <p className="type-small text-center text-ink-72">
+          {plan
+            ? "Free UK delivery on every box"
+            : `UK delivery ${fmt(deliveryFee)} · Free on ${freeDeliveryFromCases} or more cases`}
+        </p>
         {message && (
           <p role="status" className="type-small text-center text-ink-72">
             {message}
