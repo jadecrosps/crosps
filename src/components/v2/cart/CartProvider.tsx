@@ -3,8 +3,9 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { addToCart, getCart, updateCartLine, type CartResult } from "@/app/v2/cart-actions";
+import { addToCart, getCart, updateCartLine, type AddLine, type CartResult } from "@/app/v2/cart-actions";
 import type { Cart } from "@/lib/shopify";
+import { SHOP_OFFER } from "@/lib/v2-content";
 import { Button } from "../Button";
 
 type CartContextValue = {
@@ -13,7 +14,7 @@ type CartContextValue = {
   open: () => void;
   isOpen: boolean;
   // Resolves to null on success, or a message to show.
-  add: (variantId: string, quantity: number, sellingPlanId?: string) => Promise<string | null>;
+  add: (lines: AddLine[]) => Promise<string | null>;
   pending: boolean;
   error: string | null;
 };
@@ -31,6 +32,15 @@ const ERRORS = {
   sold_out: "Sorry, this is sold out right now.",
   trade_only: "That product is only available to Crosps stockists.",
 };
+
+// Delivery line under the subtotal, matching the Shopify rates: free on subscriptions and
+// from two cases, otherwise the single-case fee.
+function deliveryNote(cart: Cart): string {
+  const { deliveryFee, freeDeliveryFromCases } = SHOP_OFFER;
+  if (cart.lines.some((l) => l.plan) || cart.totalQuantity >= freeDeliveryFromCases) return "Free UK delivery.";
+  const more = freeDeliveryFromCases - cart.totalQuantity;
+  return `UK delivery £${deliveryFee.toFixed(2)}. Add ${more} more ${more === 1 ? "case" : "cases"} for free delivery.`;
+}
 
 // Cart with one line's quantity changed, priced from its current unit price, so the
 // drawer can update before Shopify answers. Shopify's reply replaces it.
@@ -91,11 +101,11 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [isOpen]);
 
   const add = useCallback(
-    async (variantId: string, quantity: number, sellingPlanId?: string) => {
+    async (lines: AddLine[]) => {
       // Open straight away; the new line appears when Shopify answers.
       setOpen(true);
       setPending(true);
-      const r = await addToCart(variantId, quantity, sellingPlanId);
+      const r = await addToCart(lines);
       setPending(false);
       if (!apply(r)) setOpen(false);
       return r.ok ? null : ERRORS[r.error];
@@ -189,7 +199,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
                 <p className="type-body">Subtotal</p>
                 <p className="type-price">{money(cart.subtotal)}</p>
               </div>
-              <p className="type-small text-ink-50">Shipping calculated at checkout.</p>
+              <p className="type-small text-ink-50">{deliveryNote(cart)}</p>
               {error && <p className="type-small text-tomato">{error}</p>}
               <Button href={cart.checkoutUrl} className="w-full">
                 Checkout

@@ -15,10 +15,39 @@ export type Product = {
   status: string;
 };
 
-// Shop switch. While false, every product shows "Coming soon", prices are hidden and nothing
-// can be added to the cart. Trade ordering on /v2/trade is separate and stays open.
-export const SHOP_OPEN = false;
-const STATUS = SHOP_OPEN ? "Pre order" : "Coming soon";
+// Shop switch, set in next.config.ts from the SHOP_OPEN environment variable. While false,
+// every product shows "Coming soon", prices are hidden and nothing can be added to the cart.
+// Trade ordering on /v2/trade is separate and stays open.
+export const SHOP_OPEN = process.env.SHOP_OPEN === "true";
+const STATUS = SHOP_OPEN ? "Available now" : "Coming soon";
+
+// Direct-to-customer offer, shown on the site once the shop is open. Shopify holds the real
+// prices, delivery rates and discounts; keep these numbers in step with it.
+export const SHOP_OFFER = {
+  deliveryFee: 3.99, // UK delivery on a single one-off case
+  freeDeliveryFromCases: 2, // free UK delivery from this many cases
+  subscribePercentOff: 15, // off every subscription box, which always delivers free
+  firstOrderPercentOff: 15, // code emailed after sign-up, for a first one-off order
+};
+
+// Email sign-up wording: a waitlist before launch, a first-order discount after.
+export const SIGNUP_COPY = SHOP_OPEN
+  ? {
+      label: `${SHOP_OFFER.firstOrderPercentOff}% off`,
+      heading: "Your first order,",
+      accent: `${SHOP_OFFER.firstOrderPercentOff}% off.`,
+      body: `Sign up to our emails and we’ll send you a code for ${SHOP_OFFER.firstOrderPercentOff}% off your first order.`,
+      short: `Sign up for ${SHOP_OFFER.firstOrderPercentOff}% off your first order.`,
+      success: "You’re in. Check your inbox for your code.",
+    }
+  : {
+      label: "Early access",
+      heading: "Experience Crosps",
+      accent: "first.",
+      body: "Join the waitlist and be first to hear when Crosps launches, where it’s stocked, and what’s coming next.",
+      short: "Three vegetables. One first drop. Join the list for early access.",
+      success: "You’re on the list. We’ll be in touch.",
+    };
 
 export const PRODUCTS: Product[] = [
   { slug: "pepper", name: "Pepper Chips", descriptor: "Bright, crisp, naturally sweet.", price: "21.99 GBP", image: "/v2/pack-pepper.png", hoverImage: "/v2/crosps-pepper-chips-on-the-go.jpg", tag: "8×30g bags", status: STATUS },
@@ -92,13 +121,15 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         question: "Can I order a single pack?",
-        answer:
-          "We’re launching with our pack of 8 only. Sign up to our mailing list to hear when and where single packs become available.",
+        answer: SHOP_OPEN
+          ? "Online, we sell cases of 8 bags in a single flavour. Sign up to our mailing list to hear when and where single packs become available."
+          : "We’re launching with our pack of 8 only. Sign up to our mailing list to hear when and where single packs become available.",
       },
       {
         question: "Do you do bundles, subscriptions or gift boxes?",
-        answer:
-          "Not yet. We’re launching with cases of 8 bags in a single flavour, with no mixed packs. Sign up to our mailing list to hear when this changes.",
+        answer: SHOP_OPEN
+          ? `Yes to subscriptions. Subscribe to any flavour and get ${SHOP_OFFER.subscribePercentOff}% off every box, with free UK delivery, and cancel any time from your account. We don’t do mixed packs or gift boxes yet: every case is 8 bags of one flavour.`
+          : "Not yet. We’re launching with cases of 8 bags in a single flavour, with no mixed packs. Sign up to our mailing list to hear when this changes.",
       },
       {
         question: "Can I order for an event or office, or stock them in my shop or café?",
@@ -118,8 +149,9 @@ export const FAQ_GROUPS: FaqGroup[] = [
     items: [
       {
         question: "Where can I buy them, and where do you deliver?",
-        answer:
-          "Crosps launches on our website at the end of 2026. Join the waitlist and we’ll email you as soon as you can order. We’ll deliver to UK addresses only to begin with.",
+        answer: SHOP_OPEN
+          ? `You can order on our website now. We deliver to UK addresses only. Delivery is £${SHOP_OFFER.deliveryFee.toFixed(2)} on a single case and free on ${SHOP_OFFER.freeDeliveryFromCases} or more cases, and subscriptions always deliver free.`
+          : "Crosps launches on our website at the end of 2026. Join the waitlist and we’ll email you as soon as you can order. We’ll deliver to UK addresses only to begin with.",
       },
     ],
   },

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { usePathname } from "next/navigation";
 import Image from "next/image";
+import { SIGNUP_COPY } from "@/lib/v2-content";
 import { SerifAccent } from "@/components/ui/SerifAccent";
 import { EmailCapture } from "./EmailCapture";
 import { useCart } from "./cart/CartProvider";
@@ -122,13 +123,11 @@ export function SignupPopup() {
         >
           <div className="flex flex-col justify-center gap-8 p-8 md:p-12">
             <div className="flex flex-col gap-3">
-              <p className="type-label text-ink-72">Early access</p>
+              <p className="type-label text-ink-72">{SIGNUP_COPY.label}</p>
               <h2 id="signup-title" className="type-heading">
-                Experience Crosps <SerifAccent>first.</SerifAccent>
+                {SIGNUP_COPY.heading} <SerifAccent>{SIGNUP_COPY.accent}</SerifAccent>
               </h2>
-              <p className="type-body text-ink-88">
-                Join the waitlist and be first to hear when Crosps launches, where it’s stocked, and what’s coming next.
-              </p>
+              <p className="type-body text-ink-88">{SIGNUP_COPY.body}</p>
             </div>
                         <div>
               <EmailCapture />
