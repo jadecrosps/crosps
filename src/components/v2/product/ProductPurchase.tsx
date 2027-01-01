@@ -1,6 +1,7 @@
 "use client";
 
 import { useId, useState } from "react";
+import Image from "next/image";
 import { useSubscribe } from "@/hooks/useSubscribe";
 import { useCart } from "../cart/CartProvider";
 import type { SellingPlan } from "@/lib/shopify";
@@ -98,9 +99,9 @@ export function ProductPurchase({
 }) {
   const cart = useCart();
   const plans = flavours.find((f) => f.slug === current)?.sellingPlans ?? [];
-  const [qty, setQty] = useState(2);
+  const [qty, setQty] = useState(1);
   const [picks, setPicks] = useState<string[]>(() => Array(3).fill(current));
-  const [subscribe, setSubscribe] = useState(plans.length > 0);
+  const [subscribe, setSubscribe] = useState(false);
   const [planId, setPlanId] = useState<string | null>(plans.find((p) => /\b4 weeks?\b/i.test(p.name))?.id ?? plans[0]?.id ?? null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
@@ -113,7 +114,6 @@ export function ProductPurchase({
     once: price.amount * qty,
   };
   const total = plan ? totals.sub : totals.once;
-  const perBag = (t: number) => `${fmt(t / (qty * BAGS_PER_CASE))} a bag`;
   const freeOnce = qty >= freeDeliveryFromCases;
   const chosen = picks.slice(0, qty);
 
@@ -139,23 +139,42 @@ export function ProductPurchase({
   // Shop closed: no quantities or prices, a waitlist sign-up instead.
   if (!available) return <Waitlist />;
 
+  const percent = plans[0]?.percentOff ?? SHOP_OFFER.subscribePercentOff;
+
   return (
     <div className="flex flex-col gap-8">
       <fieldset>
-        <legend className="type-label mb-3 text-ink">How many cases?</legend>
-        <div className="grid grid-cols-3 gap-2">
+        <legend className="type-label mb-3 text-ink">Select quantity</legend>
+        <div className="grid grid-cols-3 gap-2 pt-3">
           {[1, 2, 3].map((n) => (
             <label
               key={n}
-              className={`flex cursor-pointer flex-col border px-3 py-3 transition-colors ${
-                qty === n ? "border-ink bg-paper" : "border-ink-10 bg-white hover:border-ink-50"
+              className={`relative flex cursor-pointer flex-col border transition-colors ${
+                qty === n ? "border-ink" : "border-ink-10 hover:border-ink-50"
               }`}
             >
               <input type="radio" name="qty" checked={qty === n} onChange={() => setQty(n)} className="sr-only" />
-              <span className="type-body text-ink">
-                {n} {n === 1 ? "case" : "cases"}
+              {n >= freeDeliveryFromCases && (
+                <span className="type-label absolute -top-3 left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded-full bg-ink px-3 py-1 text-[10px] text-white">
+                  Free delivery
+                </span>
+              )}
+              {/* The packs in the box: the flavours picked for the first n cases. */}
+              <span className="relative flex aspect-square items-center justify-center overflow-hidden bg-paper">
+                {picks.slice(0, n).map((slug, i) => (
+                  <span
+                    key={i}
+                    className="relative -mx-[16%] aspect-square shrink-0"
+                    style={{ width: n === 1 ? "120%" : n === 2 ? "82%" : "64%", zIndex: i }}
+                  >
+                    <Image src={`/v2/pack-${slug}.png`} alt="" fill sizes="200px" className="object-contain" />
+                  </span>
+                ))}
               </span>
-              <span className="type-small text-ink-50">{n * BAGS_PER_CASE} bags</span>
+              <span className={`type-body px-2 py-2.5 text-center text-ink ${qty === n ? "bg-paper" : "bg-white"}`}>
+                {n} {n === 1 ? "case" : "cases"}
+                <span className="type-small block text-ink-50">{n * BAGS_PER_CASE} bags</span>
+              </span>
             </label>
           ))}
         </div>
@@ -185,55 +204,61 @@ export function ProductPurchase({
 
       {plans.length > 0 && (
         <fieldset className="flex flex-col gap-2">
-          <legend className="type-label mb-3 text-ink">How often?</legend>
-          <div className={`border transition-colors ${subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"}`}>
-            <label className="flex cursor-pointer items-start justify-between gap-3 p-4">
-              <span className="flex items-start gap-3">
+          <legend className="type-label mb-3 text-ink">Select offer</legend>
+          <label
+            className={`flex cursor-pointer items-center justify-between gap-3 border px-4 py-5 transition-colors ${
+              !subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white hover:border-ink-50"
+            }`}
+          >
+            <span className="flex items-center gap-3">
+              <input type="radio" name="often" checked={!subscribe} onChange={() => setSubscribe(false)} className="sr-only" />
+              <Radio checked={!subscribe} />
+              <span className="type-body text-ink">One-time purchase</span>
+            </span>
+            <span className="type-price shrink-0">{fmt(totals.once)}</span>
+          </label>
+
+          <div className={`border px-4 transition-colors ${subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white hover:border-ink-50"}`}>
+            <label className="flex cursor-pointer items-center justify-between gap-3 py-5">
+              <span className="flex items-center gap-3">
                 <input type="radio" name="often" checked={subscribe} onChange={() => setSubscribe(true)} className="sr-only" />
                 <Radio checked={subscribe} />
-                <span className="flex flex-col">
-                  <span className="type-body text-ink">Subscribe and save {plans[0].percentOff ?? SHOP_OFFER.subscribePercentOff}%</span>
-                  <span className="type-small text-ink-72">Always free delivery</span>
-                </span>
+                <span className="type-body text-ink">{percent}% off with subscription</span>
               </span>
-              <span className="flex shrink-0 flex-col items-end">
+              <span className="flex shrink-0 items-baseline gap-2">
+                <span className="type-price text-ink-50 line-through">{fmt(totals.once)}</span>
                 <span className="type-price">{fmt(totals.sub)}</span>
-                <span className="type-price text-[13px] text-ink-50">{perBag(totals.sub)}</span>
               </span>
             </label>
-            {subscribe && plans.length > 1 && (
-              <div className="mx-4 flex items-center justify-between gap-3 border-t border-ink-10 py-4">
-                <label htmlFor="deliver-every" className="type-body whitespace-nowrap text-ink">
-                  Deliver every
-                </label>
-                <select id="deliver-every" value={planId ?? ""} onChange={(e) => setPlanId(e.target.value)} style={{ backgroundImage: CHEVRON }} className={`${selectClass} shrink-0`}>
+            <ul className="flex flex-col gap-2 border-t border-ink-10 py-4">
+              {[`${percent}% off every case`, "Free UK delivery, always", "Skip or cancel any time"].map((t) => (
+                <li key={t} className="type-body flex items-center gap-3 text-ink">
+                  <span aria-hidden className="text-[14px]">✓</span>
+                  {t}
+                </li>
+              ))}
+            </ul>
+            {plans.length > 1 && (
+              <div className="pb-4">
+                <select
+                  aria-label="Delivery frequency"
+                  value={planId ?? ""}
+                  onChange={(e) => {
+                    setPlanId(e.target.value);
+                    setSubscribe(true);
+                  }}
+                  style={{ backgroundImage: CHEVRON }}
+                  className={`${selectClass} w-full`}
+                >
                   {plans.map((p) => (
                     <option key={p.id} value={p.id}>
-                      {interval(p)}
+                      Delivery every {interval(p)}
                     </option>
                   ))}
                 </select>
               </div>
             )}
           </div>
-          <label
-            className={`flex cursor-pointer items-start justify-between gap-3 border p-4 transition-colors ${
-              !subscribe ? "border-ink bg-paper" : "border-ink-10 bg-white"
-            }`}
-          >
-            <span className="flex items-start gap-3">
-              <input type="radio" name="often" checked={!subscribe} onChange={() => setSubscribe(false)} className="sr-only" />
-              <Radio checked={!subscribe} />
-              <span className="flex flex-col">
-                <span className="type-body text-ink">Buy once</span>
-                <span className="type-small text-ink-72">{freeOnce ? "Free delivery" : `UK delivery ${fmt(deliveryFee)}`}</span>
-              </span>
-            </span>
-            <span className="flex shrink-0 flex-col items-end">
-              <span className="type-price">{fmt(totals.once)}</span>
-              <span className="type-price text-[13px] text-ink-50">{perBag(totals.once)}</span>
-            </span>
-          </label>
         </fieldset>
       )}
 
